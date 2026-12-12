@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+
 import requests
 
 URL = "https://api.fda.gov/device/event.json"
@@ -31,5 +32,9 @@ dev = rec.get("device")
 print("\ndevice type:", type(dev).__name__, "| len:", len(dev) if dev else 0)
 print(json.dumps(dev, indent=2)[:1500])
 
-count = requests.get(URL, params={"search": 'device.generic_name:"laparoscope"', "count":"event_type.exact"}, timeout=30,).json()
+count = requests.get(
+    URL,
+    params={"search": 'device.generic_name:"laparoscope"', "count": "event_type.exact"},
+    timeout=30,
+).json()
 print("\nevent_type counts:", count.get("results"))
