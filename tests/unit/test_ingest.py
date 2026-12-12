@@ -44,3 +44,9 @@ def test_build_search():
     assert s == (
         "device.device_report_product_code:(GCJ OR HET) AND date_received:[20220101 TO 20251231]"
     )
+
+
+def test_normalize_dedupes_repeated_narrative_entries():
+    entry = {"text_type_code": "Description of Event or Problem", "text": "LOSS OF IMAGE."}
+    row = normalize_record(_record(mdr_text=[entry, entry]))
+    assert row["event_text"] == "LOSS OF IMAGE."

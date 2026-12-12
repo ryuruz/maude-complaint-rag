@@ -68,9 +68,8 @@ def fetch_raw(search, out_path, max_records):
 
 
 def _join_text(entries, text_type):
-    return " ".join(
-        e.get("text", "").strip() for e in entries if e.get("text_type_code") == text_type
-    ).strip()
+    parts = [e.get("text", "").strip() for e in entries if e.get("text_type_code") == text_type]
+    return " ".join(dict.fromkeys(p for p in parts if p))
 
 
 def normalize_record(rec):
