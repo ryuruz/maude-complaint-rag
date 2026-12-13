@@ -33,7 +33,7 @@ Code suggestion (200 queries, two samples):
 | LLM + classifier ordering | **0.65–0.66** | 0.73–0.77 | yes |
 
 - 95–97% of citations point to reports that actually carry the cited code
-- 
+
 ## Key findings
 
 - Prompt changes did not help; diversifying the evidence per candidate code did (acc@3 +9.5 pts).
