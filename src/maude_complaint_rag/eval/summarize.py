@@ -11,6 +11,8 @@ METRICS = ["p@1", "p@10", "mrr@10", "hit@10"]
 def main(results_dir=Path("results")) -> None:
     rows = []
     for path in sorted(results_dir.glob("*/metrics.json")):
+        if path.parent.name.startswith("suggest_"):
+            continue
         m = json.loads(path.read_text())
         name = path.parent.name.rsplit("_", 2)[0]  # strip _YYYYMMDD_HHMMSS
         rows.append(

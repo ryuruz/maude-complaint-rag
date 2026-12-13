@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.11"
 dependencies = [
+    "anthropic>=2.20.0",
     "bm25s>=0.3.17",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
