@@ -1,11 +1,26 @@
 from __future__ import annotations
 
+import numpy as np
+
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
 
 from maude_complaint_rag.llm.base import LLMClient, LLMError
+
+# v1
+# SYSTEM_PROMPT = """\ 
+# You assist a medical device complaint investigator.
+# Assign FDA device problem codes to a NEW complaint report.
+
+# Rules:
+# - Choose only from CANDIDATE CODES, copied exactly.
+# - Every chosen code must be supported by at least one SIMILAR PAST REPORT; cite its report id.
+# - Return at most 3 codes, most likely first.
+# - If the new report does not describe a device problem that the evidence clearly supports,
+#   set abstain to true and return no codes.
+# - Keep each rationale to one short sentence."""
 
 SYSTEM_PROMPT = """\
 You assist a medical device complaint investigator.
@@ -14,12 +29,14 @@ Assign FDA device problem codes to a NEW complaint report.
 Rules:
 - Choose only from CANDIDATE CODES, copied exactly.
 - Every chosen code must be supported by at least one SIMILAR PAST REPORT; cite its report id.
-- Return at most 3 codes, most likely first.
+- Return 1 to 3 codes ranked by likelihood. Add a second or third code when the report
+  describes more than one problem, or when it is ambiguous between candidates.
 - If the new report does not describe a device problem that the evidence clearly supports,
   set abstain to true and return no codes.
-- Keep each rationale to one short sentence."""
+- Keep each rationale under 15 words."""
 
 MAX_CODES = 3
+PROMPT_VERSION = "v2"
 
 
 class CodeSuggestion(BaseModel):
@@ -102,3 +119,17 @@ def suggest_codes(llm: LLMClient,query,evidence,candidates,max_attempts = 2):
         user += "\n\nYour previous answer was invalid:\n- " + "\n- ".join(errors) + "\nAnswer again."
 
     return SuggestResult([], s, "invalid", max_attempts)
+
+def select_evidence(scores, doc_labels, candidates, n_top= 3,):
+    order = np.argsort(-scores)
+    chosen = [int(d) for d in order[:n_top]]
+    covered = {c for d in chosen for c in doc_labels[d]}
+    for code in candidates:
+        if code in covered:
+            continue
+        for d in order:
+            if code in doc_labels[d]:
+                chosen.append(int(d))
+                covered.update(doc_labels[d])
+                break
+    return chosen

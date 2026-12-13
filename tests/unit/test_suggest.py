@@ -1,5 +1,7 @@
+import numpy as np
+
 from maude_complaint_rag.llm.base import CachedLLM, FakeLLM, LLMError
-from maude_complaint_rag.tasks.suggest import CodeSuggestion, Evidence, Suggestion, suggest_codes
+from maude_complaint_rag.tasks.suggest import CodeSuggestion, Evidence, Suggestion, suggest_codes, select_evidence
 
 EVIDENCE = [
     Evidence("101", "loss of image", ["No Display/Image"]),
@@ -46,3 +48,9 @@ def test_cached_llm_calls_model_once(tmp_path):
     first = llm.generate("sys", "user", Suggestion)
     second = llm.generate("sys", "user", Suggestion)
     assert first == second and inner.calls == 1
+
+def test_select_evidence_adds_best_doc_per_uncovered_candidate():
+    scores = np.array([0.9, 0.8, 0.7, 0.6, 0.5])
+    doc_labels = [["A"], ["A"], ["A"], ["B"], ["B"]]
+    # top-2 covers only A; best B doc is index 3; C has no doc and is skipped
+    assert select_evidence(scores, doc_labels, ["A", "B", "C"], n_top=2) == [0, 1, 3]

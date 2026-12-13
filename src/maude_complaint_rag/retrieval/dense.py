@@ -44,3 +44,7 @@ class DenseRetriever:
         return np.vstack(
             [top_k_indices(q[i : i + chunk] @ self.doc_emb.T, k) for i in range(0, len(q), chunk)]
         )
+    
+    def score(self, queries):
+        assert self.doc_emb is not None, "call index() first"
+        return self._encode(queries) @ self.doc_emb.T

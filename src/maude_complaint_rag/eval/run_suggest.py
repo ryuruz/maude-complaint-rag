@@ -14,7 +14,7 @@ from maude_complaint_rag.llm.anthropic_client import AnthropicClient
 from maude_complaint_rag.llm.base import CachedLLM
 from maude_complaint_rag.retrieval.dense import DenseRetriever
 from maude_complaint_rag.tasks.classify import TfidfLogReg, knn_vote
-from maude_complaint_rag.tasks.suggest import Evidence, suggest_codes
+from maude_complaint_rag.tasks.suggest import Evidence, suggest_codes, PROMPT_VERSION, select_evidence
 
 PRICE_PER_M = {"input": 0.10, "output": 0.50} 
 
@@ -27,6 +27,7 @@ def main() -> None:
     parser.add_argument("--k", type=int, default=10)
     parser.add_argument("--n-evidence", type=int, default=5)
     parser.add_argument("--corpus", type=Path, default=Path("data/processed/corpus.parquet"))
+    parser.add_argument("--evidence", choices=["top", "per-code"], default="per-code")
     args = parser.parse_args()
 
     df = pd.read_parquet(args.corpus)
@@ -44,6 +45,7 @@ def main() -> None:
     retriever = DenseRetriever()
     retriever.index(docs["text"].tolist())
     retrieved = retriever.search(texts, args.k)
+    scores = retriever.score(texts)
     knn = knn_vote(retrieved, doc_labels, top_n=5)
     lr = TfidfLogReg().fit(train["text"].tolist(), [list(x) for x in train["labels"]])
     lr_preds = lr.predict(texts, top_n=3)
@@ -52,11 +54,15 @@ def main() -> None:
     llm = CachedLLM(client)
     records = []
     for i in tqdm(range(len(test)), desc="llm"):
+        candidates = list(dict.fromkeys(knn[i] + lr_preds[i]))
+        if args.evidence == "top":
+            ev_idx = [int(d) for d in retrieved[i][:5]]
+        else:
+            ev_idx = select_evidence(scores[i], doc_labels, candidates)
         evidence = [
             Evidence(str(docs["mdr_report_key"].iloc[d]), docs["text"].iloc[d], doc_labels[d])
-            for d in retrieved[i][: args.n_evidence]
+            for d in ev_idx
         ]
-        candidates = list(dict.fromkeys(knn[i] + lr_preds[i]))
         res = suggest_codes(llm, texts[i], evidence, candidates)
         records.append(
             {
@@ -109,6 +115,8 @@ def main() -> None:
             + client.output_tokens / 1e6 * PRICE_PER_M["output"],
             4,
         ),
+        "prompt_version": PROMPT_VERSION,
+        "evidence_mode": args.evidence,
     }
 
     print(table.to_markdown(index=False, floatfmt=".3f"))
