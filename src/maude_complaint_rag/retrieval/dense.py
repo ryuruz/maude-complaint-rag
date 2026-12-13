@@ -12,7 +12,7 @@ CACHE_DIR = Path("data/cache")
 
 
 class DenseRetriever:
-    def __init__(self, model_name:"BAAI/bge-small-en-v1.5", batch_size=64):
+    def __init__(self, model_name="BAAI/bge-small-en-v1.5", batch_size=64):
         self.model_name = model_name
         self.name = f"dense-{model_name.split('/')[-1]}"
         self.model = SentenceTransformer(model_name)
