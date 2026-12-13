@@ -1,7 +1,7 @@
 import numpy as np
 
 from maude_complaint_rag.llm.base import CachedLLM, FakeLLM, LLMError
-from maude_complaint_rag.tasks.suggest import CodeSuggestion, Evidence, Suggestion, suggest_codes, select_evidence
+from maude_complaint_rag.tasks.suggest import CodeSuggestion, Evidence, Suggestion, suggest_codes, select_evidence, rerank_by_prior
 
 EVIDENCE = [
     Evidence("101", "loss of image", ["No Display/Image"]),
@@ -54,3 +54,10 @@ def test_select_evidence_adds_best_doc_per_uncovered_candidate():
     doc_labels = [["A"], ["A"], ["A"], ["B"], ["B"]]
     # top-2 covers only A; best B doc is index 3; C has no doc and is skipped
     assert select_evidence(scores, doc_labels, ["A", "B", "C"], n_top=2) == [0, 1, 3]
+
+def test_rerank_by_prior_keeps_code_set_and_uses_prior_order():
+    assert rerank_by_prior(["A", "B", "C"], ["B", "X", "A"]) == ["B", "A", "C"]
+
+
+def test_rerank_by_prior_empty():
+    assert rerank_by_prior([], ["A"]) == []

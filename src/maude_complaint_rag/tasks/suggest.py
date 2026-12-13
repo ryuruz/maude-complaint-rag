@@ -133,3 +133,10 @@ def select_evidence(scores, doc_labels, candidates, n_top= 3,):
                 covered.update(doc_labels[d])
                 break
     return chosen
+
+def rerank_by_prior(codes, prior_ranking):
+    n = len(prior_ranking)
+    return sorted(
+        codes,
+        key=lambda c: (prior_ranking.index(c) if c in prior_ranking else n, codes.index(c)),
+    )

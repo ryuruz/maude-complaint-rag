@@ -14,7 +14,7 @@ from maude_complaint_rag.llm.anthropic_client import AnthropicClient
 from maude_complaint_rag.llm.base import CachedLLM
 from maude_complaint_rag.retrieval.dense import DenseRetriever
 from maude_complaint_rag.tasks.classify import TfidfLogReg, knn_vote
-from maude_complaint_rag.tasks.suggest import Evidence, suggest_codes, PROMPT_VERSION, select_evidence
+from maude_complaint_rag.tasks.suggest import Evidence, suggest_codes, PROMPT_VERSION, select_evidence, rerank_by_prior
 
 PRICE_PER_M = {"input": 0.10, "output": 0.50} 
 
@@ -25,7 +25,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--model", default="claude-haiku-5-5")
     parser.add_argument("--k", type=int, default=10)
-    parser.add_argument("--n-evidence", type=int, default=5)
+    # parser.add_argument("--n-evidence", type=int, default=5)
     parser.add_argument("--corpus", type=Path, default=Path("data/processed/corpus.parquet"))
     parser.add_argument("--evidence", choices=["top", "per-code"], default="per-code")
     args = parser.parse_args()
@@ -75,12 +75,22 @@ def main() -> None:
                 "pred": res.codes,
                 "suggestion": res.suggestion.model_dump() if res.suggestion else None,
                 "error": res.error,
+                "lr_pred": lr_preds[i],
+                "knn_pred": knn[i],
             }
         )
 
     llm_preds = [r["pred"] for r in records]
     fallback = [p or lr_preds[i] for i, p in enumerate(llm_preds)]
-    methods = {"tfidf-logreg": lr_preds, "knn-vote": knn, "llm": llm_preds, "llm+fallback": fallback}
+    llm_lr_rank = [rerank_by_prior(p, lr_preds[i]) for i, p in enumerate(llm_preds)]
+    methods = {
+        "tfidf-logreg": lr_preds,
+        "knn-vote": knn,
+        "llm": llm_preds,
+        "llm+lr-rank": llm_lr_rank,
+        "llm+fallback": fallback,
+    }
+
     table = pd.DataFrame(
         [
             {"method": m, "acc@1": acc_at_n(p, labels, 1), "acc@3": acc_at_n(p, labels, 3)}
